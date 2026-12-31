@@ -1,3 +1,4 @@
+import os
 import asyncio
 import httpx
 import pandas as pd
@@ -39,6 +40,19 @@ CITIES = [
     ("Kavaratti", 10.57, 72.64), ("Puducherry", 11.94, 79.81),
 ]
 
+async def send_alert(results):
+    bad = [f"{name}: {d['us_aqi']}" for name, d in results if d["us_aqi"] > 150]
+    if not bad:
+        print("No city above 150")
+        return
+    async with httpx.AsyncClient() as client:
+        r = await client.post(
+            os.environ["https://discord.com/api/webhooks/1588112591337689090/bukYncBRUkAMi04KBCIlpFZ4maCiWdRQNe3AUSY8sAWAoUgxwUly4VhlBifsN6FqYwY_"],
+            json={"content": "Unhealthy air:\n" + "\n".join(bad)},
+        )
+        r.raise_for_status()
+    print("Alert sent")
+
 async def main():
     limit = asyncio.Semaphore(5)
     async with httpx.AsyncClient() as client:
@@ -57,5 +71,7 @@ async def main():
     file = Path("history.csv")
     df.to_csv(file, mode="a", header=not file.exists(), index=False)
     print("Saved", len(df), "rows")
+
+    await send_alert(results)
 
 asyncio.run(main())
